@@ -5,23 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Finco">
-<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.json">
 <title>Finco</title>
 <style>
+  /* Sempre em modo escuro, independente do ajuste do iPhone */
   :root {
-    --bg: #f2f2f7; --card: #ffffff; --text: #1c1c1e; --muted: #8e8e93; --line: #e5e5ea;
-    --accent: #0a84ff; --green: #34c759; --red: #ff3b30; --red-bg: #fff1f0; --orange: #ff9500;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #000000; --card: #1c1c1e; --text: #f2f2f7; --muted: #8e8e93; --line: #2c2c2e;
-      --red-bg: #2a1210;
-    }
+    color-scheme: dark;
+    --bg: #000000; --card: #1c1c1e; --text: #f2f2f7; --muted: #8e8e93; --line: #2c2c2e;
+    --accent: #0a84ff; --green: #30d158; --red: #ff453a; --red-bg: #2a1210; --orange: #ff9f0a;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: var(--bg); color: var(--text);
@@ -108,6 +104,24 @@
   .danger { width: 100%; background: var(--card); color: var(--red); border-radius: 12px; min-height: 48px; margin-top: 8px; }
   .plain { width: 100%; background: var(--card); color: var(--accent); border-radius: 12px; min-height: 48px; margin-bottom: 10px; }
 
+  .lock { position: fixed; inset: 0; z-index: 50; background: var(--bg); display: flex; flex-direction: column;
+    align-items: center; justify-content: center; padding: 24px 32px calc(env(safe-area-inset-bottom) + 60px); text-align: center; }
+  .lock[hidden] { display: none; }
+  .lock img { border-radius: 20px; box-shadow: 0 6px 20px rgba(10,132,255,.25); }
+  .lock h1 { margin: 16px 0 4px; }
+  .lock p { margin: 0 0 20px; color: var(--muted); font-size: 15px; }
+  .lock input { width: 100%; max-width: 320px; font: inherit; color: var(--text); background: var(--card);
+    border: 1px solid var(--line); border-radius: 12px; padding: 13px 16px; outline: none; text-align: center; }
+  .lock input:focus { border-color: var(--accent); }
+  .lock-url { width: 100%; max-width: 320px; margin-top: 10px; }
+  .lock-url input { font-size: 14px; text-align: left; }
+  .lock-btn { width: 100%; max-width: 320px; margin-top: 12px; background: var(--accent); color: #fff; font-weight: 600;
+    border-radius: 12px; min-height: 48px; }
+  .lock-btn:disabled { opacity: .6; }
+  .lock-err { color: var(--red) !important; min-height: 20px; margin: 12px 0 0 !important; }
+  .lock-link { color: var(--accent); font-size: 14px; margin-top: 8px; }
+  .lock.shake input { animation: shake .4s; }
+  @keyframes shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
   .sync-status { text-align: center; font-size: 13px; color: var(--muted); margin: -8px 0 16px; }
   .sync-status.warn { color: var(--orange); }
   .sync-status.err { color: var(--red); }
@@ -132,6 +146,19 @@
   </div>
 </header>
 
+<!-- Tela de senha: aparece na primeira abertura em cada navegador (enquanto a planilha não estiver conectada) -->
+<form class="lock" id="lock" hidden autocomplete="off">
+  <img src="icon-180.png" alt="" width="88" height="88">
+  <h1>Finco</h1>
+  <p>Digite a senha para entrar.</p>
+  <input id="lockToken" type="password" placeholder="Senha" autocapitalize="off" autocorrect="off" enterkeyhint="go">
+  <div class="lock-url" id="lockUrlRow" hidden>
+    <input id="lockUrl" type="url" placeholder="https://script.google.com/…" autocapitalize="off" autocorrect="off" spellcheck="false">
+  </div>
+  <button type="submit" class="lock-btn" id="lockBtn">Entrar</button>
+  <p class="lock-err" id="lockErr"></p>
+  <button type="button" class="lock-link" id="lockOtherBtn">Usar outra planilha</button>
+</form>
 <main id="main"></main>
 <div class="sync-status" id="syncStatus" hidden></div>
 
@@ -165,10 +192,11 @@
     </div>
     <h2>Google Sheets</h2>
     <div class="fields">
-      <div class="field"><label for="sUrl">Endereço</label><input id="sUrl" type="url" placeholder="https://script.google.com/…" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
-      <div class="field"><label for="sToken">Senha</label><input id="sToken" type="password" placeholder="mesma do script" autocapitalize="off" autocorrect="off"></div>
+      <div class="field" id="urlRow" hidden><label for="sUrl">Endereço</label><input id="sUrl" type="url" placeholder="https://script.google.com/…" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+      <div class="field"><label for="sToken">Senha</label><input id="sToken" type="password" placeholder="senha da planilha" autocapitalize="off" autocorrect="off" enterkeyhint="go"></div>
     </div>
-    <p class="hint" id="syncInfo">Conecte uma planilha para guardar seus dados no Google e não perdê-los ao trocar de celular.</p>
+    <p class="hint" id="syncInfo">Digite a senha para conectar sua planilha e manter os dados guardados no Google.</p>
+    <p class="hint" style="margin-top:-12px"><button type="button" id="otherSheetBtn" style="color:var(--accent);font-size:13px">Usar outra planilha</button></p>
     <button class="plain" id="connectBtn">Conectar planilha</button>
     <button class="plain" id="syncNowBtn" hidden>Sincronizar agora</button>
     <button class="plain" id="disconnectBtn" hidden style="color:var(--red)">Desconectar planilha</button>
@@ -207,6 +235,8 @@
   // ---------- sincronização com Google Sheets ----------
   // sync: { url, token, dirty, last }  (dirty = há alterações ainda não enviadas)
   const SYNC_STORE = 'contas.sync';
+  // Endereço da planilha já embutido: em navegador novo só é preciso digitar a senha
+  const DEFAULT_URL = 'https://script.google.com/macros/s/AKfycbwHxLBQcKCJXXkTrX-W7XEdZ3zZ8ziMojpGukM6uo9aTrPRy4U4-AV03hBZGFUenVQ/exec';
   let sync = (() => { try { return JSON.parse(localStorage.getItem(SYNC_STORE)) || {}; } catch { return {}; } })();
   let syncState = 'idle'; // idle | busy | error
   let syncError = '';
@@ -268,7 +298,10 @@
     $('syncNowBtn').hidden = !connected;
     $('disconnectBtn').hidden = !connected;
     $('sUrl').disabled = $('sToken').disabled = connected;
-    if (!connected) { $('syncInfo').textContent = 'Conecte uma planilha para guardar seus dados no Google e não perdê-los ao trocar de celular.'; return; }
+    $('lock').hidden = connected;
+    $('addBtn').hidden = !connected;
+    $('otherSheetBtn').parentElement.hidden = connected || !$('urlRow').hidden;
+    if (!connected) { $('syncInfo').textContent = 'Digite a senha para conectar sua planilha e manter os dados guardados no Google.'; return; }
     let txt, cls = '';
     if (syncState === 'busy') txt = 'Sincronizando…';
     else if (syncState === 'error') { txt = '⚠︎ Não foi possível sincronizar: ' + syncError; cls = 'err'; }
@@ -529,7 +562,7 @@
   // ---------- conectar / desconectar planilha ----------
   $('connectBtn').onclick = async () => {
     const url = $('sUrl').value.trim(), token = $('sToken').value;
-    if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) { toast('Cole o endereço do App da Web (script.google.com)'); $('sUrl').focus(); return; }
+    if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) { toast('Cole o endereço do App da Web (script.google.com)'); $('urlRow').hidden = false; $('sUrl').focus(); return; }
     if (!token) { toast('Informe a senha'); $('sToken').focus(); return; }
     const btn = $('connectBtn'); btn.disabled = true; btn.textContent = 'Conectando…';
     try {
@@ -565,7 +598,31 @@
   $('syncNowBtn').onclick = () => { sync.dirty = true; saveSync(); push(); };
   $('disconnectBtn').onclick = () => {
     if (!confirm('Desconectar a planilha? Os dados continuam neste iPhone e na planilha, mas param de sincronizar.')) return;
-    sync = {}; saveSync(); syncState = 'idle'; render(); renderSyncStatus();
+    sync = {}; saveSync(); syncState = 'idle';
+    $('sUrl').value = DEFAULT_URL; $('sToken').value = ''; $('urlRow').hidden = true;
+    render(); renderSyncStatus();
+  };
+  // Enter/"Ir" no teclado conecta direto
+  $('sToken').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !sync.url) { e.preventDefault(); $('connectBtn').click(); } });
+  $('otherSheetBtn').onclick = () => { $('urlRow').hidden = false; $('otherSheetBtn').parentElement.hidden = true; $('sUrl').focus(); };
+  // Tela de senha: usa a mesma lógica de conexão dos Ajustes
+  $('lockOtherBtn').onclick = () => { $('lockUrlRow').hidden = false; $('lockOtherBtn').hidden = true; $('lockUrl').focus(); };
+  $('lock').onsubmit = async (e) => {
+    e.preventDefault();
+    const token = $('lockToken').value;
+    if (!token) { $('lockToken').focus(); return; }
+    const url = $('lockUrlRow').hidden ? DEFAULT_URL : $('lockUrl').value.trim();
+    $('lockErr').textContent = '';
+    $('lockBtn').disabled = true; $('lockBtn').textContent = 'Entrando…';
+    $('sUrl').value = url; $('sToken').value = token;
+    await $('connectBtn').onclick();
+    $('lockBtn').disabled = false; $('lockBtn').textContent = 'Entrar';
+    if (sync.url) { $('lockToken').value = ''; return; } // conectou: renderSyncStatus já escondeu a tela
+    let msg = $('syncInfo').textContent.replace(/^⚠︎\s*/, '');
+    if (/Load failed|Failed to fetch|NetworkError/i.test(msg) || !navigator.onLine) msg = 'Sem conexão com a internet. Tente de novo.';
+    $('lockErr').textContent = msg || 'Não foi possível entrar.';
+    $('lock').classList.remove('shake'); void $('lock').offsetWidth; $('lock').classList.add('shake');
+    $('lockToken').select();
   };
   window.addEventListener('online', () => { if (sync.dirty) push(); else renderSyncStatus(); });
   window.addEventListener('offline', renderSyncStatus);
@@ -606,6 +663,7 @@
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
   if (sync.url) { $('sUrl').value = sync.url; $('sToken').value = sync.token; }
+  else { $('sUrl').value = DEFAULT_URL; $('lockUrl').value = DEFAULT_URL; }
   render();
   renderSyncStatus();
   pull();
