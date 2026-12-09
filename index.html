@@ -74,9 +74,15 @@
   .empty b { display: block; color: var(--text); font-size: 20px; margin-bottom: 6px; }
 
   .fab { position: fixed; right: max(20px, calc(50% - 260px)); bottom: calc(env(safe-area-inset-bottom) + 20px);
-    width: 60px; height: 60px; border-radius: 30px; background: var(--accent); color: #fff; font-size: 34px; font-weight: 300;
-    box-shadow: 0 6px 20px rgba(10,132,255,.4); display: grid; place-items: center; }
-  .fab:active { transform: scale(.94); }
+    width: 64px; height: 64px; border-radius: 50%; color: #fff; display: grid; place-items: center;
+    /* gradiente diagonal: mais claro embaixo à esquerda, mais escuro em cima à direita */
+    background: linear-gradient(to top right, #2773ff, #1749e8);
+    /* sombra escura em camadas (flutua sobre a lista) + leve brilho azul */
+    box-shadow: 0 14px 28px rgba(0, 0, 0, .75), 0 6px 12px rgba(0, 0, 0, .6), 0 4px 20px rgba(23, 73, 232, .45),
+      inset 0 1px 0 rgba(255,255,255,.14);
+    transition: transform .15s ease; }
+  .fab svg { display: block; }
+  .fab:active { transform: scale(.92); }
 
   dialog { border: 0; padding: 0; width: 100%; max-width: 560px; margin: auto auto 0; border-radius: 16px 16px 0 0;
     background: var(--bg); color: var(--text); max-height: 92vh; }
@@ -172,7 +178,7 @@
 <main id="main"></main>
 <div class="sync-status" id="syncStatus" hidden></div>
 
-<button class="fab" id="addBtn" aria-label="Nova conta">+</button>
+<button class="fab" id="addBtn" aria-label="Nova conta"><svg width="20" height="20" viewBox="0 0 20 20" fill="#fff"><rect x="7.5" y="0" width="5" height="20"/><rect x="0" y="7.5" width="20" height="5"/></svg></button>
 
 <!-- Formulário de conta -->
 <dialog id="billDialog">
