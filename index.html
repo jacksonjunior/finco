@@ -136,6 +136,7 @@
   /* Menu lateral: entra pela esquerda */
   dialog.drawer { margin: 0 auto 0 0; width: min(300px, 82vw); height: 100vh; height: 100dvh; max-height: none;
     border-radius: 0 16px 16px 0; background: var(--card); padding: calc(env(safe-area-inset-top) + 16px) 12px 16px; }
+  dialog.drawer:focus { outline: none; }
   dialog.drawer[open] { animation-name: drawer-in; }
   dialog.drawer.closing { animation-name: drawer-out; }
   @keyframes drawer-in { from { transform: translateX(-100%); } to { transform: translateX(0); } }
@@ -254,7 +255,7 @@
 </dialog>
 
 <!-- Menu lateral -->
-<dialog class="drawer" id="menuDialog" aria-label="Menu">
+<dialog class="drawer" id="menuDialog" aria-label="Menu" tabindex="-1">
   <div class="drawer-head"><img src="icon-180.png" alt="" width="36" height="36">Finco</div>
   <nav>
     <button type="button" class="menu-item" data-page="contas">
@@ -876,12 +877,14 @@
   // ---------- navegação ----------
   // Menu lateral: troca entre Contas a pagar e Assinaturas
   const menuItems = document.querySelectorAll('.menu-item');
+  const markPage = () => menuItems.forEach(b => b.dataset.page === page ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   $('menuBtn').onclick = () => {
-    menuItems.forEach(b => b.dataset.page === page ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+    markPage();
     $('menuDialog').showModal();
+    $('menuDialog').focus(); // senão o navegador contorna o primeiro item, que pode não ser a página atual
   };
   menuItems.forEach(b => b.onclick = () => {
-    if (b.dataset.page !== page) { page = b.dataset.page; render(); window.scrollTo(0, 0); }
+    if (b.dataset.page !== page) { page = b.dataset.page; markPage(); render(); window.scrollTo(0, 0); }
     closeSheet($('menuDialog'));
     if (page === 'assinaturas' && sync.subsOk && !db.scan) scan(); // primeira vez: já procura sozinho
   });

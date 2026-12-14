@@ -1,5 +1,5 @@
 // Cache para o app abrir mesmo sem internet. Mude a versão ao atualizar os arquivos.
-const CACHE = 'finco-v14';
+const CACHE = 'finco-v15';
 const FILES = ['./', 'index.html', 'manifest.json', 'icon-180.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
