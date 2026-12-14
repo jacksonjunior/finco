@@ -355,7 +355,7 @@
   }
 
   // ---------- sincronização com Google Sheets ----------
-  // sync: { url, token, dirty, last, subsOk }  (dirty = há alterações ainda não enviadas)
+  // sync: { url, token, dirty, last, subsOk, rev }  (dirty = há alterações ainda não enviadas; rev = número do último envio)
   //   subsOk: o script da planilha já sabe buscar assinaturas
   const SYNC_STORE = 'contas.sync';
   // Endereço da planilha já embutido: em navegador novo só é preciso digitar a senha
@@ -376,7 +376,7 @@
     });
     let j;
     try { j = await r.json(); } catch { throw new Error('Resposta inválida do script. Confira o endereço e se a implantação está como "Qualquer pessoa".'); }
-    if (!j.ok) throw new Error(j.error || 'Erro no script');
+    if (!j.ok) throw Object.assign(new Error(j.error || 'Erro no script'), { rev: j.rev });
     return j;
   }
 
@@ -408,20 +408,27 @@
     syncState = 'busy'; renderSyncStatus();
     const sent = JSON.stringify(db), conn = sync;
     const ctl = new AbortController(), limit = setTimeout(() => ctl.abort(), 60000); // não deixa um envio travado segurar os outros
-    let ok = false;
+    // Número do envio, sempre crescente: a planilha recusa um envio antigo que chegue atrasado
+    sync.rev = Math.max(Date.now(), (sync.rev || 0) + 1); saveSync();
+    let ok = false, behind = false;
     try {
-      await api('save', { bills: db.bills, paid: db.paid }, conn, ctl.signal);
+      await api('save', { bills: db.bills, paid: db.paid, rev: conn.rev }, conn, ctl.signal);
       ok = true;
       if (sync === conn) { // se desconectou ou trocou de planilha durante o envio, não mexe na nova conexão
         if (JSON.stringify(db) === sent) sync.dirty = false;
         sync.last = new Date().toISOString(); saveSync();
         syncState = 'idle';
       }
-    } catch (e) { if (sync === conn) syncFailed(e); }
+    } catch (e) {
+      if (sync === conn) {
+        if (e.rev) { behind = true; sync.rev = Math.max(sync.rev, e.rev); saveSync(); syncState = 'idle'; } // relógio atrasado: envia de novo com número maior
+        else syncFailed(e);
+      }
+    }
     clearTimeout(limit);
     pushing = false;
     // mudou durante o envio: manda a versão nova. Se só falhou, tenta de novo ao voltar ao app.
-    if (sync.dirty && (ok || sync !== conn || JSON.stringify(db) !== sent)) schedulePush();
+    if (sync.dirty && (ok || behind || sync !== conn || JSON.stringify(db) !== sent)) schedulePush();
     renderSyncStatus();
   }
 
