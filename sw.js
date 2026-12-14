@@ -1,5 +1,5 @@
 // Cache para o app abrir mesmo sem internet. Mude a versão ao atualizar os arquivos.
-const CACHE = 'finco-v13';
+const CACHE = 'finco-v14';
 const FILES = ['./', 'index.html', 'manifest.json', 'icon-180.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -19,11 +19,19 @@ self.addEventListener('activate', e => {
   );
 });
 
-// Rede primeiro, sempre conferindo com o servidor se há versão nova (cache: 'no-cache').
+// Logos quase nunca mudam: usa a cópia salva e só baixa na primeira vez (ou quando a versão do cache muda).
+// O resto: rede primeiro, sempre conferindo com o servidor se há versão nova (cache: 'no-cache').
 // Sem internet, usa a cópia salva.
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  if (req.url.includes('/logos/')) {
+    e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(r => {
+      if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
+      return r;
+    })));
+    return;
+  }
   e.respondWith(
     fetch(req, { cache: 'no-cache' }).then(r => {
       if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
