@@ -368,9 +368,9 @@
   let pushTimer;
   function saveSync() { localStorage.setItem(SYNC_STORE, JSON.stringify(sync)); }
 
-  async function api(action, data, cfg = sync) {
+  async function api(action, data, cfg = sync, signal) {
     const r = await fetch(cfg.url, {
-      method: 'POST',
+      method: 'POST', signal,
       headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // evita bloqueio de CORS no Apps Script
       body: JSON.stringify({ token: cfg.token, action, data }),
     });
@@ -394,23 +394,34 @@
       $('lockErr').textContent = 'A senha mudou. Digite a nova.';
       return;
     }
-    syncState = 'error'; syncError = e instanceof TypeError ? 'sem conexão com o Google' : e.message;
+    syncState = 'error'; syncError = e instanceof TypeError ? 'sem conexão com o Google' : e.name === 'AbortError' ? 'o Google demorou para responder' : e.message;
   }
 
   function schedulePush() { clearTimeout(pushTimer); pushTimer = setTimeout(push, 1200); }
 
+  // Um envio por vez: dois ao mesmo tempo podem chegar fora de ordem e a planilha ficar com a versão antiga.
+  let pushing = false;
   async function push() {
-    if (!sync.url || !sync.dirty) return;
+    if (!sync.url || !sync.dirty || pushing) return; // o que mudar durante o envio vai no próximo
     if (!navigator.onLine) { renderSyncStatus(); return; }
+    pushing = true;
     syncState = 'busy'; renderSyncStatus();
-    const sent = JSON.stringify(db);
+    const sent = JSON.stringify(db), conn = sync;
+    const ctl = new AbortController(), limit = setTimeout(() => ctl.abort(), 60000); // não deixa um envio travado segurar os outros
+    let ok = false;
     try {
-      await api('save', { bills: db.bills, paid: db.paid });
-      if (JSON.stringify(db) === sent) sync.dirty = false; // se mudou durante o envio, envia de novo
-      sync.last = new Date().toISOString(); saveSync();
-      syncState = 'idle';
-      if (sync.dirty) schedulePush();
-    } catch (e) { syncFailed(e); }
+      await api('save', { bills: db.bills, paid: db.paid }, conn, ctl.signal);
+      ok = true;
+      if (sync === conn) { // se desconectou ou trocou de planilha durante o envio, não mexe na nova conexão
+        if (JSON.stringify(db) === sent) sync.dirty = false;
+        sync.last = new Date().toISOString(); saveSync();
+        syncState = 'idle';
+      }
+    } catch (e) { if (sync === conn) syncFailed(e); }
+    clearTimeout(limit);
+    pushing = false;
+    // mudou durante o envio: manda a versão nova. Se só falhou, tenta de novo ao voltar ao app.
+    if (sync.dirty && (ok || sync !== conn || JSON.stringify(db) !== sent)) schedulePush();
     renderSyncStatus();
   }
 
@@ -419,9 +430,11 @@
     if (!sync.url || !navigator.onLine) { renderSyncStatus(); return; }
     if (sync.dirty) return push();
     syncState = 'busy'; renderSyncStatus();
+    const before = JSON.stringify(db);
     try {
       const { data } = await api('load');
-      if (!sync.dirty && data && Array.isArray(data.bills)) {
+      // se algo mudou aqui durante a leitura, a resposta pode ser antiga: não usa
+      if (!sync.dirty && JSON.stringify(db) === before && data && Array.isArray(data.bills)) {
         db = { bills: data.bills, paid: data.paid || {}, ...takeSubs(data) };
         localStorage.setItem(STORE, JSON.stringify(db));
         render();
